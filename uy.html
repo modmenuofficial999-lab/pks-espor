@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PKS Esports | Official</title>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    
+    <style id="live-theme">
+        :root { --bg: #0b0e14; --card: #161b22; --accent: #5865f2; --text: #ffffff; --gold: #f39c12; }
+    </style>
+    
+    <style>
+        body { background: var(--bg); color: var(--text); font-family: sans-serif; margin: 0; overflow-x: hidden; }
+        header { display: flex; justify-content: space-between; padding: 15px; background: #1c2128; border-bottom: 2px solid var(--accent); position: sticky; top: 0; z-index: 100; }
+        .logo { height: 35px; }
+        .card { background: var(--card); border-radius: 15px; padding: 15px; margin: 15px; border-top: 4px solid var(--accent); }
+        .banner { width: 100%; height: 160px; object-fit: cover; border-radius: 10px; background: #222; }
+        input, select { width: 100%; padding: 12px; margin: 8px 0; background: #0d1117; color: white; border: 1px solid #30363d; border-radius: 8px; box-sizing: border-box; }
+        button { cursor: pointer; border: none; font-weight: bold; border-radius: 8px; padding: 12px; }
+        .btn-main { background: var(--accent); color: white; width: 100%; }
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.95); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+        #admin-panel { position: fixed; inset: 0; background: #000; z-index: 2000; overflow-y: auto; padding: 20px; display: none; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="auth-modal" class="modal">
+        <div style="background:var(--card); padding:25px; border-radius:20px; width:100%; max-width:350px;">
+            <h2 style="text-align:center;">PKS ESPORTS</h2>
+            <input type="email" id="email" placeholder="Email">
+            <input type="password" id="password" placeholder="Password">
+            <button onclick="handleLogin()" class="btn-main">LOGIN</button>
+            <button onclick="handleRegister()" style="background:none; color:var(--accent); width:100%; margin-top:10px;">Register New Account</button>
+        </div>
+    </div>
+
+    <header>
+        <img id="app-logo" src="https://via.placeholder.com/150x50?text=PKS+LOGO" class="logo">
+        <div style="text-align: right;">
+            <small style="color:var(--gold)">Wallet: ₹<span id="user-wallet">0</span></small><br>
+            <button onclick="openAdmin()" id="admin-btn" style="font-size:10px; background:var(--gold); display:none;">ADMIN</button>
+        </div>
+    </header>
+
+    <div id="tournament-list"></div>
+
+    <div id="admin-panel">
+        <button onclick="closeAdmin()" style="background:red; color:white;">Close Admin</button>
+        <div style="margin-top:20px;">
+            <h3>App Customizer</h3>
+            <input type="text" id="set-logo" placeholder="New Logo URL">
+            <input type="color" id="set-color">
+            <button onclick="updateApp()" class="btn-main">Update App</button>
+            <hr>
+            <h3>Add Match</h3>
+            <input type="text" id="t-name" placeholder="Match Name">
+            <input type="text" id="t-banner" placeholder="Banner URL">
+            <input type="text" id="t-map" placeholder="Map">
+            <input type="text" id="t-time" placeholder="Time">
+            <input type="number" id="t-fee" placeholder="Fee">
+            <input type="number" id="t-prize" placeholder="Prize">
+            <input type="number" id="t-perkill" placeholder="Per Kill">
+            <button onclick="saveMatch()" class="btn-main" style="background:green;">Add Match</button>
+        </div>
+    </div>
+
+    <script>
+        // CONFIG CHECK
+        const firebaseConfig = {
+            apiKey: "AIzaSyDw2jWpR-45NVF2plPyRcClXSGGjaA4bkQ",
+            authDomain: "pks-esports.firebaseapp.com",
+            databaseURL: "https://pks-esports-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "pks-esports",
+            storageBucket: "pks-esports.firebasestorage.app",
+            messagingSenderId: "485814526294",
+            appId: "1:485814526294:web:e798fc5b3a64273233b6f7"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database();
+
+        // LOGIN FUNCTION
+        function handleLogin() {
+            const e = document.getElementById('email').value;
+            const p = document.getElementById('password').value;
+            auth.signInWithEmailAndPassword(e, p).catch(err => alert("Login Error: " + err.message));
+        }
+
+        // REGISTER FUNCTION
+        function handleRegister() {
+            const e = document.getElementById('email').value;
+            const p = document.getElementById('password').value;
+            auth.createUserWithEmailAndPassword(e, p).then(res => {
+                db.ref('users/' + res.user.uid).set({ email: e, wallet: 0, status: 'active' });
+                alert("Account Created! Now Login.");
+            }).catch(err => alert("Register Error: " + err.message));
+        }
+
+        // AUTH STATE CHANGE
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                document.getElementById('auth-modal').classList.add('hidden');
+                // Admin Button Check
+                if(user.email === "pkbossofficial999@gmail.com") {
+                    document.getElementById('admin-btn').style.display = 'inline-block';
+                }
+                // Load Wallet
+                db.ref('users/' + user.uid + '/wallet').on('value', snap => {
+                    document.getElementById('user-wallet').innerText = snap.val() || 0;
+                });
+            } else {
+                document.getElementById('auth-modal').classList.remove('hidden');
+            }
+        });
+
+        // LOAD MATCHES
+        db.ref('tournaments').on('value', snap => {
+            const list = document.getElementById('tournament-list');
+            list.innerHTML = '';
+            snap.forEach(child => {
+                const t = child.val();
+                list.innerHTML += `
+                    <div class="card">
+                        <img src="${t.banner}" class="banner">
+                        <h3>${t.name}</h3>
+                        <p>Map: ${t.map} | Time: ${t.time}</p>
+                        <button onclick="joinMatch('${child.key}', ${t.fee})" class="btn-main">JOIN (₹${t.fee})</button>
+                    </div>`;
+            });
+        });
+
+        // JOIN LOGIC
+        async function joinMatch(id, fee) {
+            const user = auth.currentUser;
+            const snap = await db.ref('users/' + user.uid + '/wallet').get();
+            const bal = snap.val() || 0;
+            if(bal >= fee) {
+                db.ref('users/' + user.uid + '/wallet').set(bal - fee);
+                alert("Joined!");
+            } else { alert("Insufficient Balance!"); }
+        }
+
+        // ADMIN FUNCTIONS
+        function openAdmin() { document.getElementById('admin-panel').style.display = 'block'; }
+        function closeAdmin() { document.getElementById('admin-panel').style.display = 'none'; }
+        
+        function saveMatch() {
+            const data = {
+                name: document.getElementById('t-name').value,
+                banner: document.getElementById('t-banner').value,
+                map: document.getElementById('t-map').value,
+                time: document.getElementById('t-time').value,
+                fee: parseInt(document.getElementById('t-fee').value),
+                prize: parseInt(document.getElementById('t-prize').value),
+                perkill: parseInt(document.getElementById('t-perkill').value)
+            };
+            db.ref('tournaments').push(data).then(() => alert("Tournament Added!"));
+        }
+
+        function updateApp() {
+            const logo = document.getElementById('set-logo').value;
+            const color = document.getElementById('set-color').value;
+            db.ref('settings').update({ logo, color });
+        }
+
+        // Realtime Theme Update
+        db.ref('settings').on('value', snap => {
+            const s = snap.val();
+            if(s) {
+                document.getElementById('live-theme').innerHTML = `:root { --bg: #0b0e14; --card: #161b22; --accent: ${s.color}; --text: #ffffff; --gold: #f39c12; }`;
+                document.getElementById('app-logo').src = s.logo;
+            }
+        });
+    </script>
+</body>
+</html>
